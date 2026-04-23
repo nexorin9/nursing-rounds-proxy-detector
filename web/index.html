@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>护理巡房代填检测器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        /* 上传区域 */
+        .upload-section {
+            background: white;
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .upload-section h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: #2c3e50;
+        }
+        .upload-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+        @media (max-width: 768px) {
+            .upload-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .upload-box {
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+        .upload-box:hover, .upload-box.dragover {
+            border-color: #3498db;
+            background: #f0f8ff;
+        }
+        .upload-box.has-file {
+            border-color: #27ae60;
+            background: #f0fff4;
+        }
+        .upload-box input[type="file"] {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .upload-box .icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+        .upload-box .label {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 4px;
+        }
+        .upload-box .hint {
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+        .upload-box .filename {
+            font-size: 12px;
+            color: #27ae60;
+            margin-top: 8px;
+            word-break: break-all;
+        }
+        .btn-analyze {
+            display: block;
+            width: 100%;
+            margin-top: 20px;
+            padding: 14px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .btn-analyze:hover:not(:disabled) {
+            background: #2980b9;
+        }
+        .btn-analyze:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        /* 配置面板 */
+        .config-section {
+            background: white;
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .config-section h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: #2c3e50;
+        }
+        .config-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        .config-item {
+            display: flex;
+            flex-direction: column;
+        }
+        .config-item label {
+            font-size: 13px;
+            color: #7f8c8d;
+            margin-bottom: 6px;
+        }
+        .config-item input {
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        .config-item input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        /* 统计卡片 */
+        .stats-section {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        @media (max-width: 768px) {
+            .stats-section {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        .stat-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .stat-card .number {
+            font-size: 36px;
+            font-weight: 700;
+            color: #2c3e50;
+        }
+        .stat-card .number.high {
+            color: #e74c3c;
+        }
+        .stat-card .number.medium {
+            color: #f39c12;
+        }
+        .stat-card .label {
+            font-size: 14px;
+            color: #7f8c8d;
+            margin-top: 4px;
+        }
+        .stat-card.hidden {
+            display: none;
+        }
+
+        /* 过滤控件 */
+        .filter-section {
+            background: white;
+            border-radius: 8px;
+            padding: 16px 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+        }
+        .filter-section label {
+            font-size: 14px;
+            color: #2c3e50;
+        }
+        .filter-section select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            min-width: 120px;
+        }
+        .filter-section select:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        .filter-section .export-btn {
+            margin-left: auto;
+            padding: 8px 16px;
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .filter-section .export-btn:hover {
+            background: #219a52;
+        }
+
+        /* 结果表格 */
+        .results-section {
+            background: white;
+            border-radius: 8px;
+            padding: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .results-section h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: #2c3e50;
+        }
+        .table-wrapper {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px 8px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+            font-size: 13px;
+            color: #2c3e50;
+            white-space: nowrap;
+        }
+        td {
+            font-size: 13px;
+        }
+        tr:hover td {
+            background: #f8f9fa;
+        }
+        .severity-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .severity-badge.high {
+            background: #fdeaea;
+            color: #e74c3c;
+        }
+        .severity-badge.medium {
+            background: #fef5e7;
+            color: #f39c12;
+        }
+        .type-label {
+            font-weight: 500;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #7f8c8d;
+        }
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+        .empty-state.hidden {
+            display: none;
+        }
+
+        /* 分页 */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 20px;
+        }
+        .pagination button {
+            padding: 8px 14px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .pagination button:hover:not(:disabled) {
+            border-color: #3498db;
+            color: #3498db;
+        }
+        .pagination button:disabled {
+            background: #f8f9fa;
+            color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .pagination .page-info {
+            font-size: 14px;
+            color: #7f8c8d;
+        }
+
+        /* 加载状态 */
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+        .loading.hidden {
+            display: none;
+        }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .loading-text {
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+
+        /* 错误提示 */
+        .error-msg {
+            background: #fdeaea;
+            color: #e74c3c;
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            font-size: 14px;
+            display: none;
+        }
+        .error-msg.show {
+            display: block;
+        }
+
+        /* 页脚 */
+        footer {
+            text-align: center;
+            padding: 30px;
+            color: #bdc3c7;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>护理巡房代填检测器</h1>
+        <p class="subtitle">检测夜间巡房记录中「连续未巡房但体温正常」等可疑代填模式，输出Ledger式清单供护理部和医务科核查整改</p>
+
+        <!-- 错误提示 -->
+        <div id="errorMsg" class="error-msg"></div>
+
+        <!-- 上传区域 -->
+        <div class="upload-section">
+            <h2>📁 上传数据文件</h2>
+            <div class="upload-grid">
+                <div class="upload-box" id="roundsBox">
+                    <input type="file" accept=".csv" id="roundsInput">
+                    <div class="icon">📋</div>
+                    <div class="label">巡房记录</div>
+                    <div class="hint">rounds.csv</div>
+                    <div class="filename" id="roundsFilename"></div>
+                </div>
+                <div class="upload-box" id="vitalsBox">
+                    <input type="file" accept=".csv" id="vitalsInput">
+                    <div class="icon">🌡️</div>
+                    <div class="label">体温单</div>
+                    <div class="hint">vitals.csv</div>
+                    <div class="filename" id="vitalsFilename"></div>
+                </div>
+                <div class="upload-box" id="schedulesBox">
+                    <input type="file" accept=".csv" id="schedulesInput">
+                    <div class="icon">📅</div>
+                    <div class="label">排班表</div>
+                    <div class="hint">schedules.csv</div>
+                    <div class="filename" id="schedulesFilename"></div>
+                </div>
+            </div>
+            <button class="btn-analyze" id="btnAnalyze" disabled>开始分析</button>
+        </div>
+
+        <!-- 配置面板 -->
+        <div class="config-section">
+            <h2>⚙️ 规则参数配置</h2>
+            <div class="config-grid">
+                <div class="config-item">
+                    <label>时间冲突阈值（分钟）</label>
+                    <input type="number" id="cfgThresholdMinutes" value="5" min="1">
+                </div>
+                <div class="config-item">
+                    <label>连续未巡房天数</label>
+                    <input type="number" id="cfgConsecutiveDays" value="3" min="1">
+                </div>
+                <div class="config-item">
+                    <label>交叉检测时间窗口（分钟）</label>
+                    <input type="number" id="cfgCrossCheckWindow" value="30" min="1">
+                </div>
+                <div class="config-item">
+                    <label>夜班开始时间（小时）</label>
+                    <input type="number" id="cfgNightStart" value="23" min="0" max="23">
+                </div>
+                <div class="config-item">
+                    <label>夜班结束时间（小时）</label>
+                    <input type="number" id="cfgNightEnd" value="6" min="0" max="23">
+                </div>
+                <div class="config-item">
+                    <label>频率阈值比例</label>
+                    <input type="number" id="cfgFrequencyRatio" value="0.5" min="0.1" max="1" step="0.1">
+                </div>
+            </div>
+        </div>
+
+        <!-- 统计卡片 -->
+        <div class="stats-section">
+            <div class="stat-card hidden" id="statTotal">
+                <div class="number" id="statTotalNum">0</div>
+                <div class="label">可疑案例总数</div>
+            </div>
+            <div class="stat-card hidden" id="statHigh">
+                <div class="number high" id="statHighNum">0</div>
+                <div class="label">高危案例</div>
+            </div>
+            <div class="stat-card hidden" id="statMedium">
+                <div class="number medium" id="statMediumNum">0</div>
+                <div class="label">中危案例</div>
+            </div>
+            <div class="stat-card hidden" id="statTypes">
+                <div class="number" id="statTypesNum">0</div>
+                <div class="label">涉及类型数</div>
+            </div>
+        </div>
+
+        <!-- 过滤控件 -->
+        <div class="filter-section hidden" id="filterSection">
+            <label>严重程度：</label>
+            <select id="filterSeverity">
+                <option value="">全部</option>
+                <option value="HIGH">高危</option>
+                <option value="MEDIUM">中危</option>
+            </select>
+            <label>案例类型：</label>
+            <select id="filterType">
+                <option value="">全部</option>
+                <option value="TIME_CONFLICT">时间冲突</option>
+                <option value="CONSECUTIVE_ABSENCE">连续未巡房</option>
+                <option value="VITAL_CROSS_MISMATCH">体温-巡房交叉异常</option>
+                <option value="SCHEDULE_MISMATCH">排班不符</option>
+            </select>
+            <button class="export-btn" id="btnExport">📥 导出CSV</button>
+        </div>
+
+        <!-- 加载状态 -->
+        <div class="loading hidden" id="loadingSection">
+            <div class="spinner"></div>
+            <div class="loading-text">正在分析数据，请稍候...</div>
+        </div>
+
+        <!-- 结果表格 -->
+        <div class="results-section hidden" id="resultsSection">
+            <h2>📊 可疑案例清单</h2>
+            <div class="table-wrapper">
+                <table id="resultsTable">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>类型</th>
+                            <th>患者ID</th>
+                            <th>护士ID</th>
+                            <th>时间</th>
+                            <th>描述</th>
+                            <th>严重程度</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsBody">
+                    </tbody>
+                </table>
+            </div>
+            <div class="empty-state hidden" id="emptyState">
+                <div class="icon">✅</div>
+                <p>未检测到可疑案例</p>
+            </div>
+            <div class="pagination" id="pagination">
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        护理巡房代填检测器 v1.0.0 | 纯规则引擎，无LLM幻觉风险
+    </footer>
+
+    <script>
+        // API 基础地址
+        const API_BASE = '/api';
+
+        // 中文映射
+        const CASE_TYPE_LABELS = {
+            'TIME_CONFLICT': '时间冲突',
+            'CONSECUTIVE_ABSENCE': '连续未巡房',
+            'VITAL_CROSS_MISMATCH': '体温-巡房交叉异常',
+            'SCHEDULE_MISMATCH': '排班不符',
+        };
+
+        // 全局状态
+        let currentCases = [];
+        let currentPage = 1;
+        let perPage = 20;
+        let currentFilters = {
+            min_severity: '',
+            case_type: ''
+        };
+
+        // DOM 元素
+        const roundsInput = document.getElementById('roundsInput');
+        const vitalsInput = document.getElementById('vitalsInput');
+        const schedulesInput = document.getElementById('schedulesInput');
+        const roundsFilename = document.getElementById('roundsFilename');
+        const vitalsFilename = document.getElementById('vitalsFilename');
+        const schedulesFilename = document.getElementById('schedulesFilename');
+        const roundsBox = document.getElementById('roundsBox');
+        const vitalsBox = document.getElementById('vitalsBox');
+        const schedulesBox = document.getElementById('schedulesBox');
+        const btnAnalyze = document.getElementById('btnAnalyze');
+        const errorMsg = document.getElementById('errorMsg');
+
+        // 文件上传处理
+        function setupFileUpload(input, filenameEl, boxEl) {
+            input.addEventListener('change', function() {
+                if (this.files && this.files[0]) {
+                    filenameEl.textContent = this.files[0].name;
+                    boxEl.classList.add('has-file');
+                } else {
+                    filenameEl.textContent = '';
+                    boxEl.classList.remove('has-file');
+                }
+                checkCanAnalyze();
+            });
+
+            // 拖拽
+            boxEl.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                boxEl.classList.add('dragover');
+            });
+            boxEl.addEventListener('dragleave', function() {
+                boxEl.classList.remove('dragover');
+            });
+            boxEl.addEventListener('drop', function(e) {
+                e.preventDefault();
+                boxEl.classList.remove('dragover');
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    input.files = e.dataTransfer.files;
+                    filenameEl.textContent = e.dataTransfer.files[0].name;
+                    boxEl.classList.add('has-file');
+                    checkCanAnalyze();
+                }
+            });
+        }
+
+        setupFileUpload(roundsInput, roundsFilename, roundsBox);
+        setupFileUpload(vitalsInput, vitalsFilename, vitalsBox);
+        setupFileUpload(schedulesInput, schedulesFilename, schedulesBox);
+
+        function checkCanAnalyze() {
+            const hasAll = roundsInput.files && roundsInput.files[0] &&
+                          vitalsInput.files && vitalsInput.files[0] &&
+                          schedulesInput.files && schedulesInput.files[0];
+            btnAnalyze.disabled = !hasAll;
+        }
+
+        // 错误提示
+        function showError(msg) {
+            errorMsg.textContent = msg;
+            errorMsg.classList.add('show');
+            setTimeout(() => errorMsg.classList.remove('show'), 5000);
+        }
+
+        function hideError() {
+            errorMsg.classList.remove('show');
+        }
+
+        // 显示/隐藏元素
+        function show(el) { el.classList.remove('hidden'); }
+        function hide(el) { el.classList.add('hidden'); }
+
+        // 加载状态
+        function setLoading(loading) {
+            if (loading) {
+                show(document.getElementById('loadingSection'));
+                hide(document.getElementById('resultsSection'));
+            } else {
+                hide(document.getElementById('loadingSection'));
+            }
+        }
+
+        // 分析按钮
+        btnAnalyze.addEventListener('click', async function() {
+            hideError();
+            hide(document.getElementById('resultsSection'));
+            hide(document.getElementById('filterSection'));
+            document.querySelectorAll('.stat-card').forEach(el => hide(el));
+            setLoading(true);
+
+            try {
+                // 先更新配置
+                const config = {
+                    threshold_minutes: parseInt(document.getElementById('cfgThresholdMinutes').value) || 5,
+                    consecutive_days: parseInt(document.getElementById('cfgConsecutiveDays').value) || 3,
+                    cross_check_window_minutes: parseInt(document.getElementById('cfgCrossCheckWindow').value) || 30,
+                    night_shift_start_hour: parseInt(document.getElementById('cfgNightStart').value) || 23,
+                    night_shift_end_hour: parseInt(document.getElementById('cfgNightEnd').value) || 6,
+                    frequency_threshold_ratio: parseFloat(document.getElementById('cfgFrequencyRatio').value) || 0.5,
+                };
+
+                await fetch(API_BASE + '/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config)
+                });
+
+                // 上传文件分析
+                const formData = new FormData();
+                formData.append('rounds', roundsInput.files[0]);
+                formData.append('vitals', vitalsInput.files[0]);
+                formData.append('schedules', schedulesInput.files[0]);
+
+                const resp = await fetch(API_BASE + '/analyze', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await resp.json();
+                if (!resp.ok) {
+                    throw new Error(result.error || '分析失败');
+                }
+
+                // 显示统计
+                showStats(result.summary);
+
+                // 获取案例列表
+                currentCases = result.cases || [];
+                currentPage = 1;
+                currentFilters = { min_severity: '', case_type: '' };
+                document.getElementById('filterSeverity').value = '';
+                document.getElementById('filterType').value = '';
+
+                if (currentCases.length > 0) {
+                    show(document.getElementById('filterSection'));
+                    renderTable();
+                    show(document.getElementById('resultsSection'));
+                } else {
+                    show(document.getElementById('resultsSection'));
+                    show(document.getElementById('emptyState'));
+                }
+
+            } catch (err) {
+                showError(err.message || '网络错误，请检查服务器是否运行');
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        // 显示统计卡片
+        function showStats(summary) {
+            show(document.getElementById('statTotal'));
+            show(document.getElementById('statHigh'));
+            show(document.getElementById('statMedium'));
+            show(document.getElementById('statTypes'));
+
+            document.getElementById('statTotalNum').textContent = summary.total || 0;
+            document.getElementById('statHighNum').textContent = summary.by_severity?.HIGH || 0;
+            document.getElementById('statMediumNum').textContent = summary.by_severity?.MEDIUM || 0;
+
+            const typeCount = Object.keys(summary.by_type || {}).length;
+            document.getElementById('statTypesNum').textContent = typeCount;
+        }
+
+        // 渲染表格
+        function renderTable() {
+            // 过滤
+            let filtered = currentCases;
+            if (currentFilters.min_severity) {
+                filtered = filtered.filter(c => c.severity === currentFilters.min_severity);
+            }
+            if (currentFilters.case_type) {
+                filtered = filtered.filter(c => c.case_type === currentFilters.case_type);
+            }
+
+            // 分页
+            const total = filtered.length;
+            const start = (currentPage - 1) * perPage;
+            const end = start + perPage;
+            const pageCases = filtered.slice(start, end);
+
+            const tbody = document.getElementById('resultsBody');
+            if (pageCases.length === 0) {
+                tbody.innerHTML = '';
+                show(document.getElementById('emptyState'));
+                hide(document.getElementById('pagination'));
+                return;
+            }
+
+            hide(document.getElementById('emptyState'));
+
+            tbody.innerHTML = pageCases.map((c, i) => {
+                const idx = start + i + 1;
+                const typeLabel = CASE_TYPE_LABELS[c.case_type] || c.case_type;
+                const timestamp = c.timestamp ? new Date(c.timestamp).toLocaleString('zh-CN') : 'N/A';
+                const severityClass = c.severity === 'HIGH' ? 'high' : 'medium';
+                const severityLabel = c.severity === 'HIGH' ? '高危' : '中危';
+
+                return `<tr>
+                    <td>${idx}</td>
+                    <td class="type-label">${typeLabel}</td>
+                    <td>${escapeHtml(c.patient_id)}</td>
+                    <td>${escapeHtml(c.nurse_id)}</td>
+                    <td>${escapeHtml(timestamp)}</td>
+                    <td>${escapeHtml(c.description || '')}</td>
+                    <td><span class="severity-badge ${severityClass}">${severityLabel}</span></td>
+                </tr>`;
+            }).join('');
+
+            renderPagination(total);
+        }
+
+        // HTML 转义
+        function escapeHtml(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // 分页
+        function renderPagination(total) {
+            const totalPages = Math.ceil(total / perPage);
+            const pagination = document.getElementById('pagination');
+
+            if (totalPages <= 1) {
+                hide(pagination);
+                return;
+            }
+
+            show(pagination);
+            let html = '';
+
+            html += `<button ${currentPage === 1 ? 'disabled' : ''} onclick="goPage(${currentPage - 1})">上一页</button>`;
+            html += `<span class="page-info">第 ${currentPage} / ${totalPages} 页，共 ${total} 条</span>`;
+            html += `<button ${currentPage === totalPages ? 'disabled' : ''} onclick="goPage(${currentPage + 1})">下一页</button>`;
+
+            pagination.innerHTML = html;
+        }
+
+        function goPage(page) {
+            const totalPages = Math.ceil(currentCases.length / perPage);
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            renderTable();
+        }
+
+        // 过滤
+        document.getElementById('filterSeverity').addEventListener('change', function() {
+            currentFilters.min_severity = this.value;
+            currentPage = 1;
+            renderTable();
+        });
+
+        document.getElementById('filterType').addEventListener('change', function() {
+            currentFilters.case_type = this.value;
+            currentPage = 1;
+            renderTable();
+        });
+
+        // 导出
+        document.getElementById('btnExport').addEventListener('click', async function() {
+            try {
+                const params = new URLSearchParams();
+                if (currentFilters.min_severity) params.set('min_severity', currentFilters.min_severity);
+                if (currentFilters.case_type) params.set('case_type', currentFilters.case_type);
+                params.set('per_page', '9999');
+
+                const resp = await fetch(API_BASE + '/cases?' + params.toString());
+                const data = await resp.json();
+
+                if (!resp.ok) throw new Error(data.error || '获取数据失败');
+
+                const cases = data.cases || [];
+                if (cases.length === 0) {
+                    alert('无数据可导出');
+                    return;
+                }
+
+                // 生成 CSV
+                const headers = ['序号', '类型', '患者ID', '护士ID', '时间', '描述', '严重程度'];
+                const rows = cases.map((c, i) => {
+                    return [
+                        i + 1,
+                        CASE_TYPE_LABELS[c.case_type] || c.case_type,
+                        c.patient_id,
+                        c.nurse_id,
+                        c.timestamp ? new Date(c.timestamp).toLocaleString('zh-CN') : '',
+                        (c.description || '').replace(/"/g, '""'),
+                        c.severity === 'HIGH' ? '高危' : '中危'
+                    ];
+                });
+
+                let csv = '\uFEFF'; // BOM for Excel
+                csv += headers.join(',') + '\n';
+                rows.forEach(row => {
+                    csv += row.map(v => `"${v}"`).join(',') + '\n';
+                });
+
+                // 下载
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `代填案例_${new Date().toISOString().slice(0,10)}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+
+            } catch (err) {
+                alert('导出失败: ' + err.message);
+            }
+        });
+
+        // 初始化：从 API 加载配置
+        (async function init() {
+            try {
+                const resp = await fetch(API_BASE + '/config');
+                if (resp.ok) {
+                    const cfg = await resp.json();
+                    document.getElementById('cfgThresholdMinutes').value = cfg.threshold_minutes || 5;
+                    document.getElementById('cfgConsecutiveDays').value = cfg.consecutive_days || 3;
+                    document.getElementById('cfgCrossCheckWindow').value = cfg.cross_check_window_minutes || 30;
+                    document.getElementById('cfgNightStart').value = cfg.night_shift_start_hour || 23;
+                    document.getElementById('cfgNightEnd').value = cfg.night_shift_end_hour || 6;
+                    document.getElementById('cfgFrequencyRatio').value = cfg.frequency_threshold_ratio || 0.5;
+                }
+            } catch (e) {
+                // 忽略，使用默认值
+            }
+        })();
+    </script>
+</body>
+</html>
